@@ -1428,6 +1428,29 @@ func TestRequestHostFromHeader(t *testing.T) {
 	}
 }
 
+func TestRequestWriteHostWithoutIPv6Zone(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct{ uri, host, uriHost string }{
+		{"http://[fe80::1%25en0]/foo", "[fe80::1]", "[fe80::1%en0]"},
+		{"http://[fe80::1%25en0]:8080/foo", "[fe80::1]:8080", "[fe80::1%en0]:8080"},
+		{"http://[fe80::1%25%5Den0]:8080/foo", "[fe80::1]:8080", "[fe80::1%]en0]:8080"},
+		{"http://[2001:db8::1]:8080/foo", "[2001:db8::1]:8080", "[2001:db8::1]:8080"},
+		{"http://example.com/foo", "example.com", "example.com"},
+	} {
+		var req Request
+		req.SetRequestURI(tc.uri)
+		s := req.String()
+		if !strings.Contains(s, "\r\nHost: "+tc.host+"\r\n") {
+			t.Fatalf("unexpected request for %q. Expecting Host %q:\n%s", tc.uri, tc.host, s)
+		}
+		// The zone stays in the uri, which is the address to dial.
+		if got := string(req.URI().Host()); got != tc.uriHost {
+			t.Fatalf("unexpected uri host %q for %q. Expecting %q", got, tc.uri, tc.uriHost)
+		}
+	}
+}
+
 func TestRequestContentTypeWithCharsetIssue100(t *testing.T) {
 	t.Parallel()
 

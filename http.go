@@ -2349,9 +2349,9 @@ func (req *Request) Write(w *bufio.Writer) error {
 			if len(host) == 0 {
 				return errRequestHostRequired
 			}
-			req.Header.SetHostBytes(host)
+			req.Header.setHostWithoutZone(host)
 		} else if !req.UseHostHeader {
-			req.Header.SetHostBytes(host)
+			req.Header.setHostWithoutZone(host)
 		}
 		req.Header.SetRequestURIBytes(req.requestURIFromURI())
 	}

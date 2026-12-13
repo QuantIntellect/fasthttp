@@ -1431,6 +1431,21 @@ func (h *RequestHeader) SetHostBytes(host []byte) {
 	h.host = initHeaderValueBytes(h.host, host)
 }
 
+// setHostWithoutZone sets the Host header to the uri host, leaving out the
+// zone of an IPv6 literal: "[fe80::1%en0]:8080" is sent as "[fe80::1]:8080".
+// The zone names an interface of the sending host, so it only matters for
+// dialing. net/http leaves it out of the Host header too.
+func (h *RequestHeader) setHostWithoutZone(host []byte) {
+	h.SetHostBytes(host)
+	if len(h.host) == 0 || h.host[0] != '[' {
+		return
+	}
+	// The zone may hold an escaped ']', so the closing bracket is the last one.
+	if zi, end := bytes.IndexByte(h.host, '%'), bytes.LastIndexByte(h.host, ']'); zi >= 0 && zi < end {
+		h.host = append(h.host[:zi], h.host[end:]...)
+	}
+}
+
 // UserAgent returns User-Agent header value.
 //
 // A received User-Agent trailer is not returned; use PeekTrailer for it.

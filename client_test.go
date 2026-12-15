@@ -4969,6 +4969,7 @@ func TestClientRedirectPreservesAuthorityAndFragment(t *testing.T) {
 	}{
 		{"double slash", "//other/dir/start?before=1", "next?after=2", "//other/dir/start?before=1", "/other/dir/next?after=2", "//other/dir/next?after=2", ""},
 		{"fragment", "/items#section", "?page=2", "/items", "/items?page=2", "/items?page=2", "#section"},
+		{"fragment inherited by a new path", "/items#section", "/archive/items", "/items", "/archive/items", "/archive/items", "#section"},
 	} {
 		for _, hostClient := range []bool{false, true} {
 			for _, disablePathNormalizing := range []bool{false, true} {
@@ -8275,6 +8276,57 @@ func TestGetRedirectURL(t *testing.T) {
 				location: []byte("next"),
 			},
 			expected: "http://foo.example.com/photo-folder/next",
+		},
+		// RFC 9110, section 10.2.2: a Location without a fragment inherits
+		// the fragment of the uri it redirects from.
+		{
+			name: "fragment inherited by an absolute-path location",
+			args: args{
+				baseURL:  "http://foo.example.com/abc#frag",
+				location: []byte("/def"),
+			},
+			expected: "http://foo.example.com/def#frag",
+		},
+		{
+			name: "fragment inherited by an absolute location",
+			args: args{
+				baseURL:  "http://foo.example.com/abc#frag",
+				location: []byte("http://bar.example.com/def"),
+			},
+			expected: "http://bar.example.com/def#frag",
+		},
+		{
+			name: "fragment inherited by a relative location",
+			args: args{
+				baseURL:  "http://foo.example.com/abc/def#frag",
+				location: []byte("ghi?x=1"),
+			},
+			expected: "http://foo.example.com/abc/ghi?x=1#frag",
+		},
+		{
+			name: "fragment inherited with path normalizing disabled",
+			args: args{
+				baseURL:                "http://foo.example.com/abc#frag",
+				location:               []byte("/a/*/b"),
+				disablePathNormalizing: true,
+			},
+			expected: "http://foo.example.com/a/*/b#frag",
+		},
+		{
+			name: "empty fragment inherited",
+			args: args{
+				baseURL:  "http://foo.example.com/abc#",
+				location: []byte("/def"),
+			},
+			expected: "http://foo.example.com/def#",
+		},
+		{
+			name: "fragment of the location kept",
+			args: args{
+				baseURL:  "http://foo.example.com/abc#frag",
+				location: []byte("/def#other"),
+			},
+			expected: "http://foo.example.com/def#other",
 		},
 	}
 	for _, tt := range tests {

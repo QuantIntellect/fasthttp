@@ -1518,8 +1518,20 @@ func getRedirectURL(baseURL string, requestURI, location []byte, disablePathNorm
 		dst.forceQuery = hasQuery && len(query) == 0
 	}
 	dst.DisablePathNormalizing = disablePathNormalizing
+	// A Location without a fragment inherits the fragment of the uri it
+	// redirects from. See https://www.rfc-editor.org/rfc/rfc9110#section-10.2.2
+	var hash []byte
+	inheritHash := bytes.IndexByte(location, '#') < 0 && (len(dst.hash) > 0 || dst.forceHash)
+	forceHash := dst.forceHash
+	if inheritHash {
+		hash = append(hash, dst.hash...)
+	}
 	if err := dst.UpdateBytesErr(location); err != nil {
 		return "", err
+	}
+	if inheritHash {
+		dst.SetHashBytes(hash)
+		dst.forceHash = forceHash
 	}
 	dst.DisablePathNormalizing = disablePathNormalizing
 	return dst.String(), nil
